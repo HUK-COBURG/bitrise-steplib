@@ -1,5 +1,5 @@
 # Get Xcode project version
-This step reads the version and build number of an Xcode project and exports them as `XBV_PROJECT_VERSION` and `XBV_PROJECT_BUILD`. It supports the JSON project format (`project.xcproj`, Xcode 27+) as well as the legacy format (`project.pbxproj`).
+This step reads the version and build number of an Xcode project and exports them as `XBV_PROJECT_VERSION` and `XBV_PROJECT_BUILD`. It works with every project file format Xcode supports, including the JSON format (`project.xcproj`, Xcode 27+).
 
 ## Usage
 
@@ -7,18 +7,17 @@ This step reads the version and build number of an Xcode project and exports the
 - git::https://github.com/HUK-COBURG/bitrise-steplib.git@get-xcode-project-version:
     title: Get Xcode project version
     inputs:
-      - info_plist_path: $INFO_PLIST_PATH
       - project_path: $BITRISE_PROJECT_PATH
-      - configuration: $XCODE_BUILD_CONFIGURATION # optional
+      - info_plist_path: $INFO_PLIST_PATH
+      - target: MyApp # optional
+      - configuration: Release # optional
 ```
 
 ## How it works
 
-1. `CFBundleShortVersionString` and `CFBundleVersion` are read from the Info.plist.
-2. If a value is a build setting reference (`$(NAME)` or `${NAME}`), `NAME` is read from the Xcode project. Literal values are used as they are.
-3. The project file format is detected automatically:
-   - **`project.xcproj` (JSON):** Target values take precedence over project values, and configuration specific values (`NAME[config=…]`) take precedence over general values. The target is selected via `target` or via the `INFOPLIST_FILE` that matches `info_plist_path`. If no target matches, all targets must have the same value. Without `configuration`, the project's `default-configuration` is used.
-   - **`project.pbxproj`:** The last assignment in the file is used.
+1. `CFBundleShortVersionString` and `CFBundleVersion` are read from the Info.plist. Literal values are used as they are.
+2. If a value is a build setting reference (`$(NAME)` or `${NAME}`), it is resolved with `xcodebuild -showBuildSettings`. This includes `.xcconfig` files, inheritance and nested references. `xcodebuild` is only called if a reference has to be resolved.
+3. Without `target`, the step uses the target whose `INFOPLIST_FILE` matches `info_plist_path`. If no target matches, all targets must have the same value, otherwise the step fails and asks for `target`.
 
 ## Inputs
 
@@ -26,8 +25,8 @@ This step reads the version and build number of an Xcode project and exports the
 |---|---|---|
 | `project_path` | no | Path to the `.xcodeproj`. If not set, the first `.xcodeproj` in the working directory is used. |
 | `info_plist_path` | no | Path to the Info.plist. If not set, an Info.plist containing `LaunchScreen` is searched for. |
-| `configuration` | no | Build configuration, only used for `project.xcproj`. |
-| `target` | no | Target name, only used for `project.xcproj`. |
+| `target` | no | Target used to resolve build settings. |
+| `configuration` | no | Build configuration used to resolve build settings. Without it, Xcode uses the default configuration. The step fails if the configuration does not exist. |
 
 ## Outputs
 
@@ -38,13 +37,13 @@ This step reads the version and build number of an Xcode project and exports the
 
 ## Limitations
 
-- Values from `.xcconfig` files are not evaluated.
-- Nested references (e.g. `MARKETING_VERSION = $(BASE_VERSION)`) and `$(inherited)` are not resolved. The step fails with a message in that case.
-- Conditions other than `[config=…]` (e.g. `[sdk=…]`) are ignored.
+- A value must be a literal or exactly one build setting reference. Mixed values like `v$(MARKETING_VERSION)` are rejected.
+- The result must consist of letters, digits and `. _ + ~ -`, must not start with `-` and may be at most 128 characters long, because it is exported as an environment variable.
+- `xcodebuild` may resolve Swift packages, which takes longer if they are not cached yet.
 
 ## Requirements
 
-macOS with `python3` and `/usr/libexec/PlistBuddy`. Both are available on the Bitrise Xcode stacks.
+macOS with Xcode and `/usr/libexec/PlistBuddy`.
 
 ## Running locally
 

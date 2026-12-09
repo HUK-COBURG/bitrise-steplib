@@ -1,12 +1,10 @@
 title: Get Xcode project version
-summary: Gets version and build number of the project (project.xcproj and project.pbxproj)
+summary: Gets the version and build number of an Xcode project.
 description: |
   Reads CFBundleShortVersionString and CFBundleVersion from the Info.plist.
-  If a value references a build setting, e.g. `$(MARKETING_VERSION)`, it is read
-  from the Xcode project.
-
-  Supports the JSON project format (`project.xcproj`, Xcode 27+) as well as the
-  legacy format (`project.pbxproj`).
+  If a value references a build setting, e.g. `$(MARKETING_VERSION)`, it is resolved
+  with `xcodebuild -showBuildSettings`. This works with every project file format
+  Xcode supports, including the JSON format (`project.xcproj`).
 website: https://github.com/HUK-COBURG/bitrise-steplib
 source_code_url: https://github.com/HUK-COBURG/bitrise-steplib/tree/get-xcode-project-version
 support_url: https://github.com/HUK-COBURG/bitrise-steplib/issues
@@ -32,9 +30,6 @@ inputs:
       title: Path to the 'xcodeproj'
       summary: Path to the '.xcodeproj' directory.
       description: |
-        Path to the `.xcodeproj` directory. The project file format
-        (`project.xcproj` or `project.pbxproj`) is detected automatically.
-
         If not set, the first `.xcodeproj` in the working directory is used.
       is_required: false
   - info_plist_path: ""
@@ -45,32 +40,21 @@ inputs:
         Path to your release `Info.plist` file.
 
         If not set, the step tries to find it.
-
-        With `project.xcproj`, the target whose `INFOPLIST_FILE` matches this
-        path is used to resolve the build settings, unless `target` is set.
-      is_required: false
-  - configuration: ""
-    opts:
-      title: Build configuration
-      summary: Build configuration used to resolve the build settings.
-      description: |
-        Only used with `project.xcproj`. Configuration specific values
-        (`KEY[config=Name]`) take precedence over the general value.
-
-        If not set, the project's default configuration is used.
-
-        Ignored for `project.pbxproj`, where the last value in the file is used.
       is_required: false
   - target: ""
     opts:
       title: Target name
-      summary: Target used to resolve the build settings.
+      summary: Target used to resolve build settings.
       description: |
-        Only used with `project.xcproj`. Target values take precedence over
-        project values.
-
-        If not set, the target is detected via `info_plist_path`. If no target
-        matches, all targets must have the same value.
+        If not set, the target is detected via the `INFOPLIST_FILE` that matches
+        `info_plist_path`. If no target matches, all targets must have the same value.
+      is_required: false
+  - configuration: ""
+    opts:
+      title: Build configuration
+      summary: Build configuration used to resolve build settings.
+      description: |
+        If not set, Xcode uses the default configuration of the project.
       is_required: false
 
 outputs:
